@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bill Leak Scanner — Inference Weighbridge</title>
+<meta name="description" content="Free, in-browser LLM bill leak scanner: hidden reasoning-token share, cache-hit rate, route savings estimate. Nothing is uploaded.">
+<style>
+:root{--ink:#111;--muted:#555;--line:#ddd;--bg:#fafaf7;--accent:#0a5c3a;--soft:#eef5f0}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+.wrap{max-width:920px;margin:0 auto;padding:0 22px}
+header{padding:28px 0 10px;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+h1{font-size:1.9rem;line-height:1.18;margin:10px 0 8px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h2{font-size:1.05rem;margin:0 0 10px}
+label{font-size:.86rem;color:var(--muted);display:block;margin:10px 0 4px}
+input[type=number],select,textarea{width:100%;font:inherit;font-size:.92rem;padding:9px 10px;border:1px solid #ccc;border-radius:8px;background:#fff}
+textarea{min-height:140px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem}
+button{font:inherit;font-weight:600;cursor:pointer;border:none;border-radius:9px;padding:10px 16px;background:var(--accent);color:#fff}
+button.ghost{background:#fff;color:var(--accent);border:1px solid #bfd8cb}
+button:hover{opacity:.92}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#err{color:#a40000;font-size:.88rem;margin-top:8px;min-height:1.2em}
+.res{display:none;margin-top:10px}
+.big{font-size:2rem;font-weight:700;letter-spacing:-.02em;color:var(--accent)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.metric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.metric b{display:block;font-size:1.25rem}
+.metric small{color:var(--muted)}
+ul{padding-left:20px}
+.cta{background:#10241b;color:#f2f7f3;border-radius:14px;padding:24px;margin:30px 0}
+.cta h2{color:#fff;margin:0 0 8px}
+.cta a.btn{display:inline-block;margin-top:10px;background:#b9f5cf;color:#0a2a19;font-weight:700;padding:11px 16px;border-radius:9px;text-decoration:none;margin-right:8px}
+.cta a.btn.ghost2{background:transparent;color:#b9f5cf;border:1px solid #6ea585}
+.note{color:var(--muted);font-size:.83rem}
+table{width:100%;border-collapse:collapse;font-size:.86rem;margin-top:8px}
+th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
+footer{border-top:1px solid var(--line);margin-top:36px;padding:18px 0 56px;color:var(--muted);font-size:.84rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<a href="index.html">← Inference Weighbridge</a>
+<h1>Bill Leak Scanner <span style="font-weight:400;color:var(--muted);font-size:1rem">· free · runs entirely in your browser</span></h1>
+<p class="sub">Paste an LLM usage export (OpenAI / Anthropic / gateway CSV or JSON) or use the 5-second manual estimate. We compute the hidden-reasoning share, cache-hit rate and an indicative savings/recovery range from the same 12-task benchmark behind our public report. <strong>Nothing is uploaded; no API keys needed.</strong></p>
+</header>
+
+<div class="grid">
+  <div class="card">
+    <h2>1 · Paste a usage export</h2>
+    <p class="note">CSV columns we look for (any of): <code>model</code>, <code>input_tokens</code>/<code>prompt_tokens</code>, <code>output_tokens</code>/<code>completion_tokens</code>, optional <code>cached_tokens</code>, <code>reasoning_tokens</code>, <code>cost_usd</code>. JSON objects with <code>model</code> + <code>usage</code> also work.</p>
+    <label for="file">Upload CSV / JSON / JSONL-ish text</label>
+    <input id="file" type="file" accept=".csv,.json,.txt,text/csv,application/json">
+    <label for="paste">…or paste here</label>
+    <textarea id="paste" placeholder="model,prompt_tokens,completion_tokens,reasoning_tokens,cached_tokens,cost_usd&#10;deepseek-v4.1-flash-1017,100000,40000,36000,5000,12.50"></textarea>
+    <div class="btnrow">
+      <button id="run">Run scan</button>
+      <button class="ghost" id="sample">Load sample export</button>
+    </div>
+    <div id="err"></div>
+  </div>
+  <div class="card">
+    <h2>2 · Or estimate from monthly spend</h2>
+    <p class="note">No export yet? This uses our measured benchmark ranges as a rough prior. Treat it as a lead, not a quote.</p>
+    <label for="spend">Monthly LLM API spend (USD)</label>
+    <input id="spend" type="number" min="0" step="100" placeholder="e.g. 20000">
+    <label for="route">How do you buy?</label>
+    <select id="route">
+      <option value="thirdparty">Via a gateway / relay / cloud marketplace</option>
+      <option value="official">Direct from official API</option>
+    </select>
+    <div class="btnrow"><button id="runManual">Estimate</button></div>
+    <p class="note" style="margin-top:12px">Empirical priors from our 2026-12-23 probe: 80–97% of billed completion tokens were hidden reasoning; same-model price spread across gateways up to ~50%; only one of five live routes reported a cache hit on a repeated 590-token prefix.</p>
+  </div>
+</div>
+
+<div id="results" class="res">
+  <div class="card">
+    <div class="note" id="basis"></div>
+    <div class="big" id="headline"></div>
+    <div class="metrics">
+      <div class="metric"><b id="mRows">–</b><small>usage rows parsed</small></div>
+      <div class="metric"><b id="mReason">–</b><small>hidden reasoning share</small></div>
+      <div class="metric"><b id="mCache">–</b><small>reported cache-hit rate</small></div>
+      <div class="metric"><b id="mTokens">–</b><small>input / output tokens</small></div>
+      <div class="metric"><b id="mScore">–</b><small>leak signal (0–100)</small></div>
+      <div class="metric"><b id="mSpend">–</b><small>spend basis</small></div>
+    </div>
+    <h3 style="margin:16px 0 4px;font-size:1rem">What to ask your provider / gateway</h3>
+    <ul id="actions"></ul>
+    <div id="modelsWrap" style="margin-top:14px"><h3 style="margin:0 0 4px;font-size:1rem">Top models by billed output tokens</h3><table><thead><tr><th>model</th><th>output tokens</th><th>hidden share</th></tr></thead><tbody id="models"></tbody></table></div>
+    <p class="note" id="disclaimer"></p>
+  </div>
+</div>
+
+<div class="cta">
+  <h2>Want the verified number — not a prior?</h2>
+  <p><strong>48h Express LLM Bill Forensics — $999.</strong> One product, one month of usage, a human-reviewed reconciliation: per-model hidden-reasoning share, cache fields, cross-provider route comparison, availability/latency, and a prioritized savings/recovery list. The fee is credited against our 20% contingency if verified savings exceed $5,000. Or start with the <strong>0-upfront contingency audit</strong>: email <a href="mailto:audit@fastmesh.dev" style="color:#b9f5cf">audit@fastmesh.dev</a>.</p>
+  <a class="btn" id="buyLink" href="https://www.creem.io/checkout/prod_1yV3RwDm4APxlb9iz0GUO6/ch_16i95Qwrhla8iWqojyrTvk">Pay $999 · 48h Express</a>
+  <a class="btn ghost2" href="mailto:audit@fastmesh.dev?subject=0-upfront%20LLM%20bill%20audit&body=Providers%3A%0AMonthly%20spend%3A%0AUsage%20export%3A%20can%20share%20read-only">Email for 0-upfront audit</a>
+</div>
+
+<footer>
+<p>This scanner is indicative only. It does not inspect your provider account or verify invoices. A verified result requires a read-only usage export + our 48h reconciliation. No data entered here leaves your browser (the page has no analytics or upload calls).</p>
+<p><a href="index.html">Method & first public report</a></p>
+</footer>
+</div>
+<script src="scanner.js"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const fmt=n=>n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:0}):String(Math.round(n*100)/100);
+  const money=n=>"$"+n.toLocaleString(undefined,{maximumFractionDigits:n<100?2:0});
+  function render(a, basisText, isExport){
+    $("results").style.display="block";
+    $("basis").textContent=basisText;
+    if(a.spend>0 && a.savingsHigh>0){
+      $("headline").textContent="Indicative opportunity: "+money(a.savingsLow)+" – "+money(a.savingsHigh)+" / month";
+    } else {
+      $("headline").textContent="Hidden reasoning share: "+(a.hiddenShare*100).toFixed(1)+"%";
+    }
+    $("mRows").textContent=isExport?a.rows:"–";
+    $("mReason").textContent=(a.hiddenShare*100).toFixed(1)+"%";
+    $("mCache").textContent=a.input>0?(a.cacheHitRate*100).toFixed(1)+"%":"–";
+    $("mTokens").textContent=a.input||a.output?fmt(a.input)+" / "+fmt(a.output):"–";
+    $("mScore").textContent=a.leakScore;
+    $("mSpend").textContent=a.spend>0?money(a.spend):"–";
+    const ul=$("actions"); ul.textContent="";
+    a.actions.forEach(t=>{const li=document.createElement("li"); li.textContent=t; ul.appendChild(li);});
+    const tb=$("models"); tb.textContent="";
+    const ms=Object.entries(a.byModel).sort((x,y)=>y[1].output-x[1].output).slice(0,6);
+    ms.forEach(([m,b])=>{const tr=document.createElement("tr"); const td1=document.createElement("td"); td1.textContent=m; const td2=document.createElement("td"); td2.textContent=fmt(b.output); const td3=document.createElement("td"); td3.textContent=((b.reasoningKnown?b.reasoning/b.output:WeighbridgeScanner.defaultShareFor(m))*100).toFixed(1)+"%"; tr.append(td1,td2,td3); tb.appendChild(tr);});
+    $("modelsWrap").style.display=ms.length?"block":"none";
+    $("disclaimer").textContent="Illustrative range only: lower/upper percentages are assumptions from our public probe (price spread, hidden reasoning, cache), not a promise of recovery. "+(a.hasCost?"Spend basis is the cost column in your export.":"Spend basis is the number you entered.");
+    $("results").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  $("file").addEventListener("change",e=>{const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{$("paste").value=String(r.result); $("err").textContent="";}; r.onerror=()=>{$("err").textContent="Could not read file";}; r.readAsText(f);});
+  $("sample").addEventListener("click",()=>{$("paste").value="model,prompt_tokens,completion_tokens,reasoning_tokens,cached_tokens,cost_usd\ndeepseek-v4.1-flash-1017,400000,160000,148000,30000,58.20\nqwen4-35b-a3b,150000,60000,51000,0,12.10\nglm-5.3-flash,90000,42000,39000,0,14.60\n"; $("err").textContent="";});
+  $("run").addEventListener("click",()=>{try{$("err").textContent=""; const rows=WeighbridgeScanner.parseExport($("paste").value); const a=WeighbridgeScanner.analyze(rows,{routeType:$("route").value,monthlySpend:$("spend").value}); render(a,"Source: pasted/uploaded usage export · "+a.rows+" rows · reasoning "+(a.reasoningKnown?"explicit":"estimated from public benchmark priors") ,true);}catch(e){$("err").textContent=e.message;}});
+  $("runManual").addEventListener("click",()=>{try{$("err").textContent=""; const a=WeighbridgeScanner.analyze([],{monthlySpend:$("spend").value,routeType:$("route").value}); render(a,"Source: manual estimate from monthly spend. No export was analysed, so reasoning share uses a public-prior average.",false);}catch(e){$("err").textContent=e.message;}});
+})();
+</script>
+</body>
+</html>
