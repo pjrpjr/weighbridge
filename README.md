@@ -1,2 +1,7 @@
-# weighbridge
-Independent LLM API &amp; bill audit — the Inference Weighbridge
+# Inference Weighbridge
+
+Independent, reproducible audits of LLM API routes and bills.
+
+Live: https://weighbridge.fastmesh.dev
+
+Contact: audit@fastmesh.dev
