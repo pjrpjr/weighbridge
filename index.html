@@ -51,6 +51,8 @@ a{color:var(--accent)}
   <div class="card"><div class="big">7×</div><small>spread in completion tokens for the same one-word answer “PONG”: 13 (DeepSeek official) → 14 → 18 → 39 → 93 (truncated).</small></div>
   <div class="card"><div class="big">±19%</div><small>completion-token difference for the same <code>qwen4-35b-a3b</code> model, same answers, two providers; median latency 1.52s vs 21.38s (14×).</small></div>
 </div>
+<h2>Round 2 — 12-task exact-answer battery</h2>
+<p>Five live routes all scored <strong>12/12</strong> on the same 12 arithmetic/logic tasks — so correctness no longer differentiates. What did: <strong>completion tokens ranged 330 (free Qwen) to 603 (GLM-5.3-Flash)</strong>, with 84.5%–93.3% of them hidden reasoning tokens; the same <code>qwen4-35b-a3b</code> model took <strong>1.28s median on one provider vs 42.73s on the free one (33×)</strong>. Under sustained probing, one gateway intermittently returned 429/404 and another ran out of credit mid-run — which is why the weighbridge must be a continuous measurement, not a one-off benchmark.</p>
 <p class="muted">Method: own paid keys only; gateway calls via server-side key injection; every raw HTTP response stored with SHA-256. Not a fraud allegation against any named vendor; public numbers only. Snapshot differs across routes (e.g. 1017 vs 1214), so divergences are signals for invoice-level review, not proof of intent.</p>
 
 <h2>What we check for you</h2>
@@ -81,7 +83,7 @@ a{color:var(--accent)}
 
 <footer>
 <p>Run by an independent operator. Findings are reproducible from raw responses; no scraping of private accounts; no “pay us or we publish” tactics. Reports are shared privately with the buyer first; public releases are anonymised aggregates.</p>
-<p>Public probe round 1: 2026-12-23. Contact: <a href="mailto:audit@fastmesh.dev">audit@fastmesh.dev</a></p>
+<p>Public probe rounds 1–2: 2026-12-23. Raw method and scripts: <a href="https://github.com/pjrpjr/weighbridge">github.com/pjrpjr/weighbridge</a>. Contact: <a href="mailto:audit@fastmesh.dev">audit@fastmesh.dev</a></p>
 </footer>
 </div>
 </body>
