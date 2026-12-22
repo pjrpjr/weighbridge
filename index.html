@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inference Weighbridge — independent LLM API & bill audit</title>
+<meta name="description" content="Independent, reproducible audits of LLM API routes and bills: endpoint health, model behaviour fingerprints, hidden reasoning-token share, cache accounting, latency and price per verified answer.">
+<style>
+:root{--ink:#111;--muted:#555;--line:#ddd;--bg:#fafaf7;--accent:#0a5c3a;--soft:#eef5f0}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+.wrap{max-width:880px;margin:0 auto;padding:0 24px}
+header{padding:64px 0 24px;border-bottom:1px solid var(--line)}
+h1{font-size:2.15rem;line-height:1.15;margin:0 0 12px;letter-spacing:-.02em}
+.sub{font-size:1.15rem;color:var(--muted);margin:0}
+.badge{display:inline-block;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;background:var(--soft);color:var(--accent);padding:4px 10px;border-radius:999px;margin-bottom:18px;font-weight:600}
+h2{font-size:1.35rem;margin:40px 0 12px}
+p{margin:10px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:22px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+.big{font-size:1.9rem;font-weight:700;letter-spacing:-.02em}
+.card small{color:var(--muted);display:block;margin-top:4px;font-size:.86rem}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:.93rem}
+th,td{padding:9px 12px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+th{background:#f4f4ef;font-weight:600}
+tr:last-child td{border-bottom:none}
+code{background:#f1f1ea;padding:1px 5px;border-radius:4px;font-size:.88em}
+.offer{background:#10241b;color:#f2f7f3;border-radius:14px;padding:28px;margin:36px 0}
+.offer h2{margin-top:0;color:#fff}
+.offer a.btn{display:inline-block;margin-top:14px;background:#b9f5cf;color:#0a2a19;font-weight:700;padding:12px 18px;border-radius:10px;text-decoration:none}
+.offer a.btn:hover{background:#d3fbe2}
+ul{margin:10px 0;padding-left:22px}li{margin:5px 0}
+.muted{color:var(--muted);font-size:.9rem}
+footer{border-top:1px solid var(--line);margin-top:48px;padding:24px 0 64px;color:var(--muted);font-size:.86rem}
+a{color:var(--accent)}
+.cn{margin-top:8px;color:var(--muted);font-size:.95rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<span class="badge">Independent · reproducible · no access to your funds</span>
+<h1>Your AI bill says “output tokens”.<br>80–97% of them are invisible reasoning.</h1>
+<p class="sub">The Inference Weighbridge measures what you actually get for your LLM spend: which routes are really alive, whether the model behaves like the one you paid for, how many hidden tokens you are billed for, whether cache discounts are honoured, and what a verified answer costs.</p>
+<p class="cn">独立推理供应链“磅房”：不卖模型、不做网关。只做买方授权的账单级抽检与对账，0 元前置，抓到多付或省下才抽 20%。</p>
+</header>
+
+<h2>First public probe — 2026-12-23 (UTC+8)</h2>
+<div class="cards">
+  <div class="card"><div class="big">4 / 17</div><small>candidate endpoints gave any completion this round (3 stable + 1 ran out of credit mid-run). Others: 402/403/429/410/502, one served a hijacked “security notice” instead of a model answer.</small></div>
+  <div class="card"><div class="big">80–97%</div><small>of billed completion tokens were hidden <code>reasoning_tokens</code> across the 6 live model routes (6-task battery).</small></div>
+  <div class="card"><div class="big">7×</div><small>spread in completion tokens for the same one-word answer “PONG”: 13 (DeepSeek official) → 14 → 18 → 39 → 93 (truncated).</small></div>
+  <div class="card"><div class="big">±19%</div><small>completion-token difference for the same <code>qwen4-35b-a3b</code> model, same answers, two providers; median latency 1.52s vs 21.38s (14×).</small></div>
+</div>
+<p class="muted">Method: own paid keys only; gateway calls via server-side key injection; every raw HTTP response stored with SHA-256. Not a fraud allegation against any named vendor; public numbers only. Snapshot differs across routes (e.g. 1017 vs 1214), so divergences are signals for invoice-level review, not proof of intent.</p>
+
+<h2>What we check for you</h2>
+<table>
+<tr><th>Check</th><th>Question it answers</th></tr>
+<tr><td>Endpoint health</td><td>Which routes in your stack actually complete today vs silently 402/429/410 or return junk?</td></tr>
+<tr><td>Model behaviour fingerprint</td><td>Does the route behave like the model id you pay for (exact-answer battery, code/format tests, output wording, latency)? Self-reported identity is never trusted.</td></tr>
+<tr><td>Hidden reasoning share</td><td>What fraction of billed completion tokens are invisible <code>reasoning_tokens</code>, and how does that vary by task?</td></tr>
+<tr><td>Cache accounting</td><td>When you resend the same long prefix, is the prefix-cache hit reported and discounted?</td></tr>
+<tr><td>Price per verified answer</td><td>Combine list price, hidden reasoning, cache behaviour, retries and latency into one comparable number.</td></tr>
+</table>
+
+<div class="offer">
+<h2>The offer — 0 upfront</h2>
+<p><strong>You give:</strong> your provider list + a read-only export of one month of usage/invoice (never admin keys, never funds access).</p>
+<p><strong>We deliver in 48h:</strong> a one-page reconciliation — per route: model-behaviour flags, billed-token vs reported-usage gaps, hidden-reasoning share, cache-honouring check, availability/latency, and concrete switch/renegotiate/claim actions.</p>
+<p><strong>You pay:</strong> nothing if we find no discrepancy and no cheaper equivalent route. If we recover or save money, we take <strong>20% of the recovered/saved amount</strong>. No subscriptions, no lock-in.</p>
+<a class="btn" href="mailto:audit@fastmesh.dev?subject=LLM%20bill%20audit%20request&body=Providers%20we%20use%3A%0AMonthly%20spend%20(USD)%3A%0ABest%20way%20to%20share%20usage%20export%3A">Request the 0-upfront audit → audit@fastmesh.dev</a>
+<p class="muted" style="color:#b9c9be;margin-top:16px">Also for inference providers: independent clean-supply verification — we publish reproducible probe results (raw HTTP + usage + hashes). No listing fee; we share only in what a buyer saves by switching.</p>
+</div>
+
+<h2>Why now</h2>
+<ul>
+<li>Shadow-API audits found systematic gaps between advertised and delivered models (arXiv 2603.01919, 17 shadow APIs; 187 papers citing them).</li>
+<li>The Cyber Resilience Act’s reporting duty starts 2026-09-11; trust in upstream AI supply chains is becoming a procurement line item.</li>
+<li>Token prices are public; <em>what you actually receive per token</em> is not. The weighbridge makes that comparable.</li>
+</ul>
+
+<footer>
+<p>Run by an independent operator. Findings are reproducible from raw responses; no scraping of private accounts; no “pay us or we publish” tactics. Reports are shared privately with the buyer first; public releases are anonymised aggregates.</p>
+<p>Public probe round 1: 2026-12-23. Contact: <a href="mailto:audit@fastmesh.dev">audit@fastmesh.dev</a></p>
+</footer>
+</div>
+</body>
+</html>
